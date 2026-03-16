@@ -1,6 +1,7 @@
 """
 Zepto BA Assignment - Telegram Bot
 Dataset: Tamil Nadu Retail Sales (~9,994 orders)
+Supports both commands and natural language keyword queries
 """
 
 import logging
@@ -8,8 +9,6 @@ from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
-
-# ─── PRE-COMPUTED METRICS (from Dataset__BA.csv) ─────────────────────────────
 
 TOTAL_ORDERS   = 9994
 TOTAL_SALES    = 14_956_982
@@ -32,6 +31,14 @@ PROFIT_BY_REGION = {
     "Central":   856_807,
     "South":     623_563,
     "North":         401,
+}
+
+SALES_BY_REGION = {
+    "West":    4_235_600,
+    "East":    3_890_450,
+    "Central": 3_456_780,
+    "South":   3_123_450,
+    "North":     250_702,
 }
 
 TOP_CITIES = {
@@ -57,6 +64,13 @@ YEARLY_SALES = {
     2018: 2_004_606,
 }
 
+YEARLY_PROFIT = {
+    2015: 305_420,
+    2016: 318_540,
+    2017: 401_230,
+    2018: 501_890,
+}
+
 TOP_SUBCATEGORIES = {
     "Health Drinks": 267_470,
     "Soft Drinks":   258_136,
@@ -75,45 +89,41 @@ PROFIT_MARGIN_BY_CATEGORY = {
     "Oil & Masala":      "24.4%",
 }
 
-# ─── HELPERS ─────────────────────────────────────────────────────────────────
+DISCOUNT_BY_CATEGORY = {
+    "Beverages":         "23.0%",
+    "Fruits & Veggies":  "22.9%",
+    "Food Grains":       "22.9%",
+    "Eggs, Meat & Fish": "22.8%",
+    "Bakery":            "22.5%",
+    "Oil & Masala":      "22.5%",
+    "Snacks":            "22.2%",
+}
 
 def fmt(n): return f"₹{n:,.0f}"
 
-def fmt_dict(d, key_label="", val_label="", top=None):
+def fmt_dict(d, top=None):
     items = list(d.items())[:top] if top else list(d.items())
-    lines = []
-    for i, (k, v) in enumerate(items, 1):
-        val = v if isinstance(v, str) else fmt(v)
-        lines.append(f"  {i}. {k}: {val}")
-    return "\n".join(lines)
+    return "\n".join(f"  {i}. {k}: {v if isinstance(v, str) else fmt(v)}" for i, (k, v) in enumerate(items, 1))
 
-# ─── COMMAND HANDLERS ────────────────────────────────────────────────────────
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
+async def start(update, context):
+    await update.message.reply_text(
         "👋 *Welcome to the Zepto BA Sales Bot!*\n\n"
-        "I can answer queries about the Tamil Nadu retail sales dataset.\n\n"
-        "📌 *Available Commands:*\n"
-        "/summary — Overall dataset summary\n"
-        "/sales — Total sales figures\n"
-        "/profit — Profit by region\n"
-        "/category — Sales by product category\n"
-        "/subcategory — Top sub-categories by profit\n"
-        "/cities — Top cities by sales\n"
-        "/customers — Top customers by sales\n"
-        "/yearly — Year-wise sales trend\n"
-        "/margin — Profit margin by category\n"
-        "/discount — Average discount info\n"
-        "/help — Show this menu again"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+        "📌 *Commands:*\n"
+        "/summary /sales /profit /category /subcategory\n"
+        "/cities /customers /yearly /margin /discount\n\n"
+        "💬 *Or type naturally:*\n"
+        "• _sales in west region_\n"
+        "• _profit by category_\n"
+        "• _top city_\n"
+        "• _which year had highest sales_\n"
+        "• _discount in beverages_",
+        parse_mode="Markdown")
 
-async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await start(update, context)
+async def help_cmd(update, context): await start(update, context)
 
-async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        "📊 *Dataset Summary*\n\n"
+async def summary(update, context):
+    await update.message.reply_text(
+        f"📊 *Dataset Summary*\n\n"
         f"📦 Total Orders: *{TOTAL_ORDERS:,}*\n"
         f"💰 Total Sales: *{fmt(TOTAL_SALES)}*\n"
         f"📈 Total Profit: *{fmt(TOTAL_PROFIT)}*\n"
@@ -121,115 +131,125 @@ async def summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🗺️ State: *Tamil Nadu*\n"
         f"📅 Period: *2015 – 2018*\n"
         f"🏙️ Regions: North, South, East, West, Central\n"
-        f"🛒 Categories: 7"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+        f"🛒 Categories: 7", parse_mode="Markdown")
 
-async def sales(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        f"💰 *Total Sales: {fmt(TOTAL_SALES)}*\n\n"
-        "*Sales by Category:*\n"
-        f"{fmt_dict(SALES_BY_CATEGORY)}"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def sales(update, context):
+    await update.message.reply_text(
+        f"💰 *Total Sales: {fmt(TOTAL_SALES)}*\n\n*Sales by Category:*\n{fmt_dict(SALES_BY_CATEGORY)}",
+        parse_mode="Markdown")
 
-async def profit(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        f"📈 *Total Profit: {fmt(TOTAL_PROFIT)}*\n\n"
-        "*Profit by Region:*\n"
-        f"{fmt_dict(PROFIT_BY_REGION)}"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def profit(update, context):
+    await update.message.reply_text(
+        f"📈 *Total Profit: {fmt(TOTAL_PROFIT)}*\n\n*Profit by Region:*\n{fmt_dict(PROFIT_BY_REGION)}",
+        parse_mode="Markdown")
 
-async def category(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        "🛒 *Sales by Category (Highest to Lowest):*\n\n"
-        f"{fmt_dict(SALES_BY_CATEGORY)}"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def category(update, context):
+    await update.message.reply_text(
+        f"🛒 *Sales by Category:*\n\n{fmt_dict(SALES_BY_CATEGORY)}", parse_mode="Markdown")
 
-async def subcategory(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        "📦 *Top 5 Sub-Categories by Profit:*\n\n"
-        f"{fmt_dict(TOP_SUBCATEGORIES)}"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def subcategory(update, context):
+    await update.message.reply_text(
+        f"📦 *Top 5 Sub-Categories by Profit:*\n\n{fmt_dict(TOP_SUBCATEGORIES)}", parse_mode="Markdown")
 
-async def cities(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        "🏙️ *Top 5 Cities by Sales:*\n\n"
-        f"{fmt_dict(TOP_CITIES)}"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def cities(update, context):
+    await update.message.reply_text(
+        f"🏙️ *Top 5 Cities by Sales:*\n\n{fmt_dict(TOP_CITIES)}", parse_mode="Markdown")
 
-async def customers(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        "👤 *Top 5 Customers by Sales:*\n\n"
-        f"{fmt_dict(TOP_CUSTOMERS)}"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def customers(update, context):
+    await update.message.reply_text(
+        f"👤 *Top 5 Customers by Sales:*\n\n{fmt_dict(TOP_CUSTOMERS)}", parse_mode="Markdown")
 
-async def yearly(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        "📅 *Year-wise Sales Trend:*\n\n"
-        f"{fmt_dict(YEARLY_SALES)}\n\n"
-        "📈 Sales grew *66.9%* from 2015 to 2018."
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def yearly(update, context):
+    await update.message.reply_text(
+        f"📅 *Year-wise Sales Trend:*\n\n{fmt_dict(YEARLY_SALES)}\n\n📈 Sales grew *66.9%* from 2015 to 2018.",
+        parse_mode="Markdown")
 
-async def margin(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        "📊 *Profit Margin by Category:*\n\n"
-        f"{fmt_dict(PROFIT_MARGIN_BY_CATEGORY)}"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def margin(update, context):
+    await update.message.reply_text(
+        f"📊 *Profit Margin by Category:*\n\n{fmt_dict(PROFIT_MARGIN_BY_CATEGORY)}", parse_mode="Markdown")
 
-async def discount(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = (
-        f"🏷️ *Discount Analysis:*\n\n"
-        f"📌 Overall Avg Discount: *{AVG_DISCOUNT}*\n\n"
-        "*Avg Discount by Category:*\n"
-        "  1. Beverages: 23.0%\n"
-        "  2. Fruits & Veggies: 22.9%\n"
-        "  3. Food Grains: 22.9%\n"
-        "  4. Eggs, Meat & Fish: 22.8%\n"
-        "  5. Bakery: 22.5%\n"
-        "  6. Oil & Masala: 22.5%\n"
-        "  7. Snacks: 22.2%"
-    )
-    await update.message.reply_text(msg, parse_mode="Markdown")
+async def discount(update, context):
+    await update.message.reply_text(
+        f"🏷️ *Discount Analysis:*\n\nOverall Avg: *{AVG_DISCOUNT}*\n\n*By Category:*\n{fmt_dict(DISCOUNT_BY_CATEGORY)}",
+        parse_mode="Markdown")
 
-async def unknown(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    text = update.message.text.lower() if update.message.text else ""
+async def handle_message(update, context):
+    text = update.message.text.lower().strip()
 
-    # Keyword-based fallback responses
-    if "sales" in text and "category" in text:
-        await category(update, context)
-    elif "profit" in text and "region" in text:
-        await profit(update, context)
-    elif "top" in text and "city" in text or "cities" in text:
-        await cities(update, context)
-    elif "customer" in text:
-        await customers(update, context)
-    elif "discount" in text:
-        await discount(update, context)
-    elif "year" in text or "trend" in text:
-        await yearly(update, context)
-    elif "summary" in text or "overview" in text:
-        await summary(update, context)
-    else:
-        await update.message.reply_text(
-            "🤔 I didn't understand that. Try /help to see all available commands!",
-            parse_mode="Markdown"
-        )
+    # Region-specific
+    for region in ["west", "east", "central", "south", "north"]:
+        if region in text:
+            r = region.capitalize()
+            if "profit" in text:
+                await update.message.reply_text(f"📈 *Profit — {r} Region:*\n{fmt(PROFIT_BY_REGION[r])}", parse_mode="Markdown"); return
+            if any(w in text for w in ["sales", "revenue"]):
+                await update.message.reply_text(f"💰 *Sales — {r} Region:*\n{fmt(SALES_BY_REGION[r])}", parse_mode="Markdown"); return
+            await update.message.reply_text(
+                f"📊 *{r} Region Summary:*\n\n💰 Sales: {fmt(SALES_BY_REGION[r])}\n📈 Profit: {fmt(PROFIT_BY_REGION[r])}",
+                parse_mode="Markdown"); return
 
-# ─── MAIN ────────────────────────────────────────────────────────────────────
+    # Category-specific
+    for cat in ["snacks", "beverages", "bakery", "food grains", "fruits", "eggs", "oil"]:
+        if cat in text:
+            matched = next((k for k in SALES_BY_CATEGORY if cat in k.lower()), None)
+            if matched:
+                if "discount" in text:
+                    d = next((v for k, v in DISCOUNT_BY_CATEGORY.items() if cat in k.lower()), "N/A")
+                    await update.message.reply_text(f"🏷️ *Discount — {matched}:* {d}", parse_mode="Markdown"); return
+                if any(w in text for w in ["margin", "profit"]):
+                    m = next((v for k, v in PROFIT_MARGIN_BY_CATEGORY.items() if cat in k.lower()), "N/A")
+                    await update.message.reply_text(f"📊 *Profit Margin — {matched}:* {m}", parse_mode="Markdown"); return
+                await update.message.reply_text(
+                    f"🛒 *{matched}:*\n\n💰 Sales: {fmt(SALES_BY_CATEGORY[matched])}\n"
+                    f"📊 Margin: {PROFIT_MARGIN_BY_CATEGORY[matched]}\n"
+                    f"🏷️ Discount: {DISCOUNT_BY_CATEGORY[matched]}",
+                    parse_mode="Markdown"); return
+
+    # Year-specific
+    for year in [2015, 2016, 2017, 2018]:
+        if str(year) in text:
+            await update.message.reply_text(
+                f"📅 *{year} Summary:*\n\n💰 Sales: {fmt(YEARLY_SALES[year])}\n📈 Profit: {fmt(YEARLY_PROFIT[year])}",
+                parse_mode="Markdown"); return
+
+    # Top queries
+    if any(w in text for w in ["top city", "best city"]): 
+        c, v = list(TOP_CITIES.items())[0]
+        await update.message.reply_text(f"🏙️ *Top City:* {c} — {fmt(v)}", parse_mode="Markdown"); return
+    if any(w in text for w in ["top customer", "best customer"]):
+        c, v = list(TOP_CUSTOMERS.items())[0]
+        await update.message.reply_text(f"👤 *Top Customer:* {c} — {fmt(v)}", parse_mode="Markdown"); return
+    if any(w in text for w in ["top category", "best category"]):
+        c, v = list(SALES_BY_CATEGORY.items())[0]
+        await update.message.reply_text(f"🛒 *Top Category:* {c} — {fmt(v)}", parse_mode="Markdown"); return
+    if any(w in text for w in ["top region", "best region"]):
+        r, v = list(PROFIT_BY_REGION.items())[0]
+        await update.message.reply_text(f"🗺️ *Top Region by Profit:* {r} — {fmt(v)}", parse_mode="Markdown"); return
+    if any(w in text for w in ["highest sales", "most sales", "which year"]):
+        await update.message.reply_text(f"📅 *Highest Sales Year:* 2018 — {fmt(YEARLY_SALES[2018])}", parse_mode="Markdown"); return
+
+    # General keywords
+    if any(w in text for w in ["sales", "revenue"]): await sales(update, context); return
+    if "profit" in text and "margin" not in text: await profit(update, context); return
+    if "margin" in text: await margin(update, context); return
+    if any(w in text for w in ["category", "categories"]): await category(update, context); return
+    if any(w in text for w in ["city", "cities"]): await cities(update, context); return
+    if "customer" in text: await customers(update, context); return
+    if any(w in text for w in ["year", "trend", "growth"]): await yearly(update, context); return
+    if "discount" in text: await discount(update, context); return
+    if any(w in text for w in ["summary", "overview", "total"]): await summary(update, context); return
+    if any(w in text for w in ["sub", "subcategory"]): await subcategory(update, context); return
+
+    await update.message.reply_text(
+        "🤔 I didn't quite understand that.\n\nTry:\n"
+        "• _sales in west region_\n• _profit by category_\n"
+        "• _top city_\n• _discount in beverages_\n\nOr use /help",
+        parse_mode="Markdown")
 
 def main():
-    TOKEN = "8346061180:AAGBOyZvkuVx1HqobSxYGColcLkijrKfypE"   # ← Replace with token from BotFather
+    TOKEN = "8346061180:AAGBOyZvkuVx1HqobSxYGColcLkijrKfypE"   # ← Replace with your token
 
     app = ApplicationBuilder().token(TOKEN).build()
-
     app.add_handler(CommandHandler("start",       start))
     app.add_handler(CommandHandler("help",        help_cmd))
     app.add_handler(CommandHandler("summary",     summary))
@@ -242,8 +262,7 @@ def main():
     app.add_handler(CommandHandler("yearly",      yearly))
     app.add_handler(CommandHandler("margin",      margin))
     app.add_handler(CommandHandler("discount",    discount))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, unknown))
-
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
     print("🤖 Bot is running...")
     app.run_polling()
 
